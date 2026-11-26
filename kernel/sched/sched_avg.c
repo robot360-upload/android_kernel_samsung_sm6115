@@ -12,10 +12,6 @@
 #include <linux/sched.h>
 #include <linux/math64.h>
 
-#if IS_ENABLED(CONFIG_SEC_INPUT_BOOSTER)
-#include <linux/pm_qos.h>
-#endif
-
 #include "sched.h"
 #include "walt.h"
 #include <trace/events/sched.h>
@@ -128,13 +124,7 @@ void sched_update_hyst_times(void)
 	for_each_possible_cpu(cpu) {
 		std_time = (BIT(cpu)
 			     & sysctl_sched_busy_hyst_enable_cpus) ?
-#if IS_ENABLED(CONFIG_SEC_INPUT_BOOSTER)
-			     max(sysctl_sched_busy_hyst,
-				    (unsigned int)(pm_qos_request(PM_QOS_BIAS_HYST) * NSEC_PER_MSEC)) : 0;
-#else
 			     sysctl_sched_busy_hyst : 0;
-#endif
-
 		rtgb_time = ((BIT(cpu)
 			     & sysctl_sched_coloc_busy_hyst_enable_cpus)
 			     && rtgb_active) ? sysctl_sched_coloc_busy_hyst : 0;
