@@ -930,7 +930,7 @@ bool susfs_is_uid_allowed_for_sus_path(uid_t uid) {
 	struct susfs_sus_path_uid_filter_bitmap *bitmap;
 
 	if (uid >= 90000)
-		return true;
+		return false;
 
 	if (uid < SUSFS_UID_FILTER_MIN_UID ||
 		uid > SUSFS_UID_FILTER_MAX_UID)
@@ -2605,8 +2605,9 @@ static int watch_one_dir(struct watch_dir *wd)
  */
 static SUSFS_DECL_FSNOTIFY_OPS(susfs_handle_sdcard_inode_event)
 {
-	if (!file_name || strlen((const char *)file_name) != 7 ||
-	    memcmp(file_name, "Android", 7))
+	if (!file_name || !susfs_fname_arg(file_name) ||
+		susfs_fname_len(file_name) != 7 ||
+		memcmp(susfs_fname_arg(file_name), "Android", 7))
 		return 0;
 
 	if (test_and_set_bit(0, &sdcard_cleanup_scheduled))
@@ -2618,20 +2619,21 @@ static SUSFS_DECL_FSNOTIFY_OPS(susfs_handle_sdcard_inode_event)
 	return 0;
 }
 
-static const struct fsnotify_ops fsnotify_ops = {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
-	.handle_inode_event = susfs_handle_sdcard_inode_event,
-#else
-	.handle_event = susfs_handle_sdcard_inode_event,
-#endif
-};
-
 static void __maybe_unused m_free(struct fsnotify_mark *m)
 {
 	if (m) {
 		kfree(m);
 	}
 }
+
+static const struct fsnotify_ops fsnotify_ops = {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+	.handle_inode_event = susfs_handle_sdcard_inode_event,
+#else
+	.handle_event = susfs_handle_sdcard_inode_event,
+#endif
+	.free_mark = m_free,
+};
 
 static int add_mark_on_inode(struct inode *inode, u32 mask,
 								struct fsnotify_mark **out)

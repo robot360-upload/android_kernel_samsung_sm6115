@@ -133,7 +133,7 @@ typedef const struct qstr *susfs_fname_t;
 #define susfs_fname_arg(f) ((f)->name)
 #else
 typedef const unsigned char *susfs_fname_t;
-#define susfs_fname_len(f) (strlen(f))
+#define susfs_fname_len(f) (strlen((const char *)(f)))
 #define susfs_fname_arg(f) (f)
 #endif
 
