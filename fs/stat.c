@@ -94,47 +94,31 @@ int vfs_getattr_nosec(const struct path *path, struct kstat *stat,
 	request_mask &= STATX_ALL;
 	query_flags &= KSTAT_QUERY_FLAGS;
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	u32 sus_result_mask = 0;
+
 	if (susfs_is_current_app_uid()) {
 		bool is_fuse = false;
 
-		if (susfs_is_inode_sus_kstat(inode, &is_fuse)) {
-			if (!is_fuse)
-				stat->result_mask |= STATX_SUS_KSTAT;
-			stat->result_mask |= STATX_SUS_KSTAT_FUSE;
-		}
+		if (susfs_is_inode_sus_kstat(inode, &is_fuse))
+			sus_result_mask = is_fuse ? STATX_SUS_KSTAT_FUSE : STATX_SUS_KSTAT;
 	}
 #endif
 	if (inode->i_op->getattr) {
 		int err = inode->i_op->getattr(path, stat, request_mask,
 					       query_flags);
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-		if (!err) {
-			if (stat->result_mask & STATX_SUS_KSTAT) {
-				susfs_sus_kstat_spoof_generic_fillattr(
-					inode, stat, STATX_SUS_KSTAT);
-				return err;
-			}
-			if (stat->result_mask & STATX_SUS_KSTAT_FUSE) {
-				susfs_sus_kstat_spoof_generic_fillattr(
-					inode, stat, STATX_SUS_KSTAT_FUSE);
-				return err;
-			}
-		}
+		if (!err && sus_result_mask)
+			susfs_sus_kstat_spoof_generic_fillattr(
+				inode, stat, sus_result_mask);
 #endif
 		return err;
 	}
 
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	if (stat->result_mask & STATX_SUS_KSTAT) {
+	if (sus_result_mask) {
 		generic_fillattr(inode, stat);
 		susfs_sus_kstat_spoof_generic_fillattr(
-			inode, stat, STATX_SUS_KSTAT);
-		return 0;
-	}
-	if (stat->result_mask & STATX_SUS_KSTAT_FUSE) {
-		generic_fillattr(inode, stat);
-		susfs_sus_kstat_spoof_generic_fillattr(
-			inode, stat, STATX_SUS_KSTAT_FUSE);
+			inode, stat, sus_result_mask);
 		return 0;
 	}
 #endif
