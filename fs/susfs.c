@@ -32,10 +32,10 @@
 #include <linux/hash.h>
 #include <linux/susfs.h>
 #include "fuse/fuse_i.h"
-#ifdef CONFIG_SDCARD_FS
+#include "mount.h"
+#if IS_ENABLED(CONFIG_SDCARD_FS)
 #include "sdcardfs/sdcardfs.h"
 #endif
-#include "mount.h"
 
 #ifdef SUSFS_KERNEL_READ_NEW
 static inline int susfs_kernel_read(struct file *fp, void *buf, size_t size, loff_t *pos)
@@ -281,7 +281,7 @@ bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
  * Nothing here runs if CONFIG_SDCARD_FS is off or the path isn't on sdcardfs.
  */
 
-#ifdef CONFIG_SDCARD_FS
+#if IS_ENABLED(CONFIG_SDCARD_FS)
 static void susfs_flag_sdcardfs_lower_inode(struct inode *inode,
 					    const char *pathname)
 {
@@ -309,7 +309,7 @@ static bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode,
 		return false;
 
 	*hide = false;
-	lower = sdcardfs_lower_inode(inode);
+	lower = READ_ONCE(SDCARDFS_I(inode)->lower_inode);
 
 	if (!test_bit(AS_FLAGS_SUS_PATH, &inode->i_state) &&
 	    (!lower || !test_bit(AS_FLAGS_SUS_PATH_SDCARDFS,
