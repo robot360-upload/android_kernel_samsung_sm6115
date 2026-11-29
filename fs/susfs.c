@@ -270,6 +270,17 @@ static DEFINE_MUTEX(susfs_mutex_lock_sus_path);
 static LIST_HEAD(LH_SUS_PATH_LOOP);
 const struct qstr susfs_fake_qstr_name = QSTR_INIT("..5.u.S", 7); // used to re-test the dcache lookup, make sure you don't have file named like this!!
 bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
+
+/*
+ * sdcardfs: on devices that still use it (old android, or Android/data and obb
+ * on some newer roms) every storage view (default/read/write/per app) has its
+ * own sdcardfs inode for the same folder, so the flag set on the inode root
+ * sees is never seen by apps. Put a separate flag on the lower (real) inode and
+ * check that one for any sdcardfs inode. Separate bit so the normal hooks
+ * never hide the lower inode itself, sdcardfs looks it up for the owner app too.
+ * Nothing here runs if CONFIG_SDCARD_FS is off or the path isn't on sdcardfs.
+ */
+
 #ifdef CONFIG_SDCARD_FS
 static void susfs_flag_sdcardfs_lower_inode(struct inode *inode,
 					    const char *pathname)
@@ -286,6 +297,9 @@ static void susfs_flag_sdcardfs_lower_inode(struct inode *inode,
 	set_bit(AS_FLAGS_SUS_PATH_SDCARDFS, &lower_inode->i_state);
 	SUSFS_LOGI("flagged sdcardfs lower inode: %s\n", pathname);
 }
+
+/* Returns true if it handled the inode (a sdcardfs one), the answer is in *hide. */
+
 static bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode,
 					    uid_t uid, bool *hide)
 {
@@ -302,7 +316,7 @@ static bool susfs_is_sdcardfs_inode_sus_path(struct inode *inode,
 				 &lower->i_state)))
 		return true;
 
-	/* Never hide Android/data/<package> from its owner app. */
+        /* sdcardfs gives Android/data/<pkg> the uid of its app: never hide it from the owner */
 	if (uid_eq(inode->i_uid, current_uid()))
 		return true;
 
