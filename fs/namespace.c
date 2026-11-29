@@ -732,9 +732,9 @@ struct mount *__lookup_mnt(struct vfsmount *mnt, struct dentry *dentry)
 	struct mount *p;
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 	/*
-	 * Hide SUS mounts from zygote_next spawned processes.
+	 * Hide SUS mounts from processes marked as umounted.
 	 */
-	if (susfs_is_current_proc_umounted_for_zygote_next()) {
+	if (susfs_is_current_proc_umounted()) {
 		hlist_for_each_entry_rcu(p, head, mnt_hash)
 			if (p->mnt_id < DEFAULT_KSU_MNT_ID &&
 			    &p->mnt_parent->mnt == mnt &&
