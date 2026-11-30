@@ -3901,7 +3901,7 @@ static struct file *path_openat(struct nameidata *nd,
 					 */
 					nd->name = old_name;
 					putname(fake_filename);
-					put_filp(file);
+					fput(file);
 					return ERR_CAST(new_s);
 				}
 				while (!(error = link_path_walk(new_s, nd)) &&
