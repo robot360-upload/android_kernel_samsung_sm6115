@@ -88,14 +88,16 @@ int vfs_getattr_nosec(const struct path *path, struct kstat *stat,
 		      u32 request_mask, unsigned int query_flags)
 {
 	struct inode *inode = d_backing_inode(path->dentry);
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	u32 sus_result_mask = 0;
+#endif
+
 
 	memset(stat, 0, sizeof(*stat));
 	stat->result_mask |= STATX_BASIC_STATS;
 	request_mask &= STATX_ALL;
 	query_flags &= KSTAT_QUERY_FLAGS;
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	u32 sus_result_mask = 0;
-
 	if (susfs_is_current_app_uid()) {
 		bool is_fuse = false;
 
