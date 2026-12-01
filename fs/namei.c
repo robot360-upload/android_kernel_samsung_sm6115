@@ -3886,7 +3886,18 @@ static struct file *path_openat(struct nameidata *nd,
 			fake_filename = susfs_open_redirect_spoof_do_sys_openat(nd->path.dentry->d_inode);
 			if (fake_filename && !IS_ERR(fake_filename)) {
 				const char *new_s = NULL;
+				struct file *new_file;
+
 				terminate_walk(nd);
+				new_file = alloc_empty_file(op->open_flag, current_cred());
+				if (IS_ERR(new_file)) {
+					fput(file);
+					putname(fake_filename);
+					return new_file;
+				}
+				fput(file);
+				file = new_file;
+
 				restore_nameidata();
 				set_nameidata(nd, old_dfd, fake_filename);
 				new_s = path_init(nd, flags);

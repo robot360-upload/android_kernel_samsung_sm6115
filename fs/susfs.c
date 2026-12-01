@@ -62,13 +62,14 @@ extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vf
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
 static inline void *susfs_kvmalloc(size_t size, gfp_t flags)
 {
+	gfp_t kmalloc_flags = flags;
 	void *p;
 
-	p = kmalloc(size, flags);
+	if (size > PAGE_SIZE)
+		kmalloc_flags |= __GFP_NOWARN | __GFP_NORETRY;
+	p = kmalloc(size, kmalloc_flags);
 	if (!p)
-		p = vmalloc(size);
-	if (p && (flags & __GFP_ZERO))
-		memset(p, 0, size);
+		p = (flags & __GFP_ZERO) ? vzalloc(size) : vmalloc(size);
 	return p;
 }
 #endif
@@ -1812,19 +1813,8 @@ int susfs_open_redirect_spoof_vfs_readlink(struct inode *inode,
                                    entry->info.target_pathname,
                                    entry->info.redirected_pathname);
 
-                        len = strlen(entry->info.redirected_pathname);
-                        if (len > buflen)
-                                len = buflen;
-
-                        if (copy_to_user(buffer,
-                                         entry->info.redirected_pathname,
-                                         len)) {
-                                SUSFS_LOGE("copy_to_user() failed\n");
-                                srcu_read_unlock(
-                                        &susfs_srcu_open_redirect,
-                                        srcu_idx);
-                                return -EFAULT;
-                        }
+                        len = readlink_copy(buffer, buflen,
+                                            entry->info.redirected_pathname);
 
                         srcu_read_unlock(&susfs_srcu_open_redirect,
                                          srcu_idx);
